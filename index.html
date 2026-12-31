@@ -663,16 +663,17 @@ seg(white,797,1267.5,797,1352.5,0.09,0.6);
 var kf=X(797)-0.28;
 function kaminteil(m,h,b,y,z,d){var o=new THREE.Mesh(new THREE.BoxGeometry(d,h,b),m);o.position.set(kf,y,Y(1310)+z);S.add(o)}
 kaminteil(black,0.46,2.44,0.98,0,0.02);[-1.2,1.2].forEach(function(z){kaminteil(black,0.46,0.05,0.98,z,0.07)});[0.765,1.195].forEach(function(y){kaminteil(black,0.04,2.44,y,0,0.07)});
-var feuer=tex(512,96,function(g){
+// Mit Flammen nur für ältere Geräte, sonst Glutbett und bewegtes Feuer beim Ausgeben des Bildes
+function kaminfeuer(flammen){return tex(512,96,function(g){
 g.fillStyle='#1d1512';g.fillRect(0,0,512,96);
 var v=g.createLinearGradient(0,96,0,10);v.addColorStop(0,'rgba(255,140,40,.85)');v.addColorStop(1,'rgba(255,120,30,0)');g.fillStyle=v;g.fillRect(0,0,512,96);
 var z=5;function zu(){z=(z*16807)%2147483647;return z/2147483647}
 var fa=[];for(var n=0;n<26;n++)fa.push([10+n*19.6+zu()*12,12+Math.pow(zu(),1.8)*58,5+zu()*8,(zu()-0.5)*16]);
-[['rgba(226,84,22,.75)',1],['rgba(255,150,44,.85)',0.7],['rgba(255,224,150,.9)',0.38]].forEach(function(k){g.fillStyle=k[0];
+if(flammen)[['rgba(226,84,22,.75)',1],['rgba(255,150,44,.85)',0.7],['rgba(255,224,150,.9)',0.38]].forEach(function(k){g.fillStyle=k[0];
 fa.forEach(function(q){var h=q[1]*k[1],b=q[2]*k[1]+1.5,x=q[0];
 g.beginPath();g.moveTo(x-b,92);g.bezierCurveTo(x-b*1.5,92-h*0.45,x+q[3]*0.2-b*0.4,92-h*0.6,x+q[3]*k[1],92-h);g.bezierCurveTo(x+q[3]*0.4+b*0.6,92-h*0.6,x+b*1.5,92-h*0.4,x+b,92);g.fill()})});
-for(n=0;n<60;n++){g.fillStyle=['#3a1c10','#ff9436','#7a2c12','#ffd07a','#2a1610'][n%5];g.beginPath();g.ellipse(zu()*512,90+zu()*6,3+zu()*9,2+zu()*3,0,0,7);g.fill()}});
-var fl=new THREE.Mesh(new THREE.PlaneGeometry(2.34,0.38),new THREE.MeshBasicMaterial({map:feuer}));
+for(n=0;n<60;n++){g.fillStyle=['#3a1c10','#ff9436','#7a2c12','#ffd07a','#2a1610'][n%5];g.beginPath();g.ellipse(zu()*512,90+zu()*6,3+zu()*9,2+zu()*3,0,0,7);g.fill()}})}
+var fl=new THREE.Mesh(new THREE.PlaneGeometry(2.34,0.38),new THREE.MeshBasicMaterial({map:kaminfeuer(true)})),feuerM=fl.material;
 fl.rotation.y=-Math.PI/2;fl.position.set(kf-0.014,0.98,Y(1310));S.add(fl);
 
 // Schiebetüren zum Buffet: Holzrahmen mit vier hellen Feldern, laufen in die Wand. Lage aus dem Grundriss
@@ -982,12 +983,25 @@ var fein=R.capabilities.isWebGL2&&!!(R.extensions.get('EXT_color_buffer_float')|
 MAXN=Math.min(screen.width,screen.height)<700?40:80,zahl=0,neu=true,schatten=true,zst='',rt0,rt1,rtA,rtB,qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),
 vs='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
 mm=new THREE.ShaderMaterial({uniforms:{a:{value:null},b:{value:null},g:{value:0}},vertexShader:vs,fragmentShader:'uniform sampler2D a,b;uniform float g;varying vec2 v;void main(){gl_FragColor=mix(texture2D(a,v),texture2D(b,v),g);}',depthTest:false,depthWrite:false}),
-ma=new THREE.ShaderMaterial({uniforms:{a:{value:null},b:{value:null},g:{value:0},h:{value:1}},vertexShader:vs,depthTest:false,depthWrite:false,
-fragmentShader:'uniform sampler2D a,b;uniform float g,h;varying vec2 v;'+
+ma=new THREE.ShaderMaterial({uniforms:{a:{value:null},b:{value:null},g:{value:0},h:{value:1},t:{value:0},n:{value:0},k:{value:new THREE.Matrix3()}},vertexShader:vs,depthTest:false,depthWrite:false,
+fragmentShader:'uniform sampler2D a,b;uniform float g,h,t,n;uniform mat3 k;varying vec2 v;'+
+'float zu(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}'+
+'float r(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(zu(i),zu(i+vec2(1,0)),f.x),mix(zu(i+vec2(0,1)),zu(i+vec2(1,1)),f.x),f.y);}'+
+// q: x von 0 bis 1 über die Breite, y von 0 (Glut) bis 1 (Oberkante)
+'vec3 feuer(vec2 q){float x=q.x*6.2,y=q.y;'+
+'x+=(r(vec2(x*1.3,y*1.4-t*.9))-.5)*.55*y;'+
+'float o=.34+.5*r(vec2(x*1.1+4.,t*.45))*(.75+.5*r(vec2(x*3.1,t*.8+9.))),'+
+'z=.62*r(vec2(x*4.2,y*2.1-t*1.7))+.38*r(vec2(x*8.5+3.,y*3.6-t*2.6)),'+
+'w=(z*1.25+.28-y/o*.95)*smoothstep(0.,.03,q.x)*smoothstep(1.,.97,q.x)*smoothstep(1.,.8,y);'+
+'vec3 c=mix(vec3(.55,.05,.006),vec3(1.,.27,.025),smoothstep(.12,.42,w));c=mix(c,vec3(1.,.7,.27),smoothstep(.42,.85,w));'+
+'return c*smoothstep(.04,.3,w)*1.15+vec3(.3,.07,.012)*(1.-y)*(1.-y)*(.7+.5*r(vec2(x*.9,t*.7)));}'+
 'vec3 film(vec3 c){c*=h/0.6;c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);}'+
-'void main(){vec3 c=film(mix(texture2D(a,v).rgb,texture2D(b,v).rgb,g));c=mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c));'+
+'void main(){vec4 e=mix(texture2D(a,v),texture2D(b,v),g);'+
+'if(n>.5&&e.a<.995){vec3 q=k*vec3(v*2.-1.,1.);q.xy/=q.z;if(q.x>-.01&&q.x<1.01&&q.y>-.05&&q.y<1.05)e.rgb+=(1.-clamp(e.a,0.,1.))*feuer(clamp(q.xy,0.,1.));}'+
+'vec3 c=film(e.rgb);c=mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c));'+
 'c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}'}),
 qm=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mm);qm.frustumCulled=false;qs.add(qm);
+if(fein){feuerM.map=kaminfeuer(false);feuerM.map.encoding=THREE.sRGBEncoding;feuerM.opacity=0;feuerM.blending=THREE.NoBlending;feuerM.needsUpdate=true}
 if(!fein){R.toneMapping=THREE.ACESFilmicToneMapping;R.outputEncoding=THREE.sRGBEncoding}
 function ziele(b,h){[rt0,rt1,rtA,rtB].forEach(function(t){if(t)t.dispose()});
 var o={type:THREE.HalfFloatType,format:THREE.RGBAFormat,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter};
@@ -1000,12 +1014,36 @@ if(bewegt||!fein){
 if(schatten||zahl){lichtlage(0);R.shadowMap.needsUpdate=true;schatten=false}
 zahl=0;
 if(!fein){R.toneMappingExposure=h;R.render(S,C);return}
-R.setRenderTarget(rt0);R.render(S,C);ma.uniforms.a.value=ma.uniforms.b.value=rt0.texture;ma.uniforms.g.value=0;ma.uniforms.h.value=h;quad(ma);return}
+R.setRenderTarget(rt0);R.render(S,C);ma.uniforms.a.value=ma.uniforms.b.value=rt0.texture;ma.uniforms.g.value=0;ma.uniforms.h.value=h;flackern();quad(ma);return}
 zahl++;lichtlage(zahl);R.shadowMap.needsUpdate=true;
 C.setViewOffset(rt1.width,rt1.height,(zahl*0.7548776662)%1-0.5,(zahl*0.5698402910)%1-0.5,rt1.width,rt1.height);
 R.setRenderTarget(rt1);R.render(S,C);C.clearViewOffset();
 mm.uniforms.a.value=rtA.texture;mm.uniforms.b.value=rt1.texture;mm.uniforms.g.value=1/zahl;quad(mm,rtB);var t=rtA;rtA=rtB;rtB=t;
-var g=Math.min(1,zahl/16);ma.uniforms.a.value=rt0.texture;ma.uniforms.b.value=rtA.texture;ma.uniforms.g.value=g*g*(3-2*g);ma.uniforms.h.value=h;quad(ma)}
+var g=Math.min(1,zahl/16);ma.uniforms.a.value=rt0.texture;ma.uniforms.b.value=rtA.texture;ma.uniforms.g.value=g*g*(3-2*g);ma.uniforms.h.value=h;flackern();quad(ma)}
+
+// Kaminfeuer: Ist das Bild fertig, wird nur noch das Feuer erneuert, 25 Mal je Sekunde. Der Saal wird dafür nicht neu berechnet
+var feuerAn=!matchMedia('(prefers-reduced-motion: reduce)').matches,feuerT=7,feuerZ=0,lodert=false,imBild=true,k4=new THREE.Matrix4();
+function flackern(){
+var j=performance.now(),d=j-feuerZ;feuerZ=j;if(feuerAn&&lodert)feuerT+=Math.min(d,100)/1000;
+// Lage der Kaminfläche im Bild: u nach Süden, v nach oben
+k4.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse);
+var e=k4.elements,x=kf-0.014,y=0.79,z=Y(1310)-1.17,b=2.34,h=0.38;
+function s(i){return [e[8+i]*b,e[4+i]*h,e[i]*x+e[4+i]*y+e[8+i]*z+e[12+i]]}
+var p=s(0),q=s(1),o=s(3),vorn=C.position.x<x-0.05,m=[1e9,1e9,-1e9,-1e9];
+if(vorn)[[0,0],[1,0],[0,1],[1,1]].forEach(function(c){
+var t=o[0]*c[0]+o[1]*c[1]+o[2];if(t<=0.01){vorn=false;return}
+var a=(p[0]*c[0]+p[1]*c[1]+p[2])/t*w.clientWidth/2,f=(q[0]*c[0]+q[1]*c[1]+q[2])/t*w.clientHeight/2;
+m=[Math.min(m[0],a),Math.min(m[1],f),Math.max(m[2],a),Math.max(m[3],f)]});
+ma.uniforms.n.value=vorn?1:0;ma.uniforms.t.value=feuerT;
+if(vorn)ma.uniforms.k.value.set(p[0],p[1],p[2],q[0],q[1],q[2],o[0],o[1],o[2]).invert();
+lodert=vorn&&m[0]<w.clientWidth/2&&m[2]>-w.clientWidth/2&&m[1]<w.clientHeight/2&&m[3]>-w.clientHeight/2}
+function lodern(){
+raf=0;if(neu||zahl<MAXN){draw();return}
+if(!feuerAn||!lodert||!imBild)return;
+if(performance.now()-feuerZ>36){flackern();quad(ma)}
+weiter()}
+function weiter(){if(fein&&!raf)raf=requestAnimationFrame(lodern)}
+if(window.IntersectionObserver)new IntersectionObserver(function(e){imBild=e[e.length-1].isIntersecting;if(imBild)weiter()}).observe(w);
 
 // Kamera und Zeichnen
 var cur={x:0,z:2,r:51,t:0.12,p:0.72,o:0,e:0,a:0,u:0,v:0},goal=Object.assign({},cur),raf=0,vor=0;
@@ -1043,7 +1081,7 @@ if(s&&set.some(function(o){return Math.abs(o[0]-lx)<o[2]+hw-10&&Math.abs(o[1]-ly
 if(s)set.push([lx,ly,hw,hh]);
 q.el.style.visibility=s?'visible':'hidden';
 q.el.style.transform='translate('+Math.round(lx)+'px,'+Math.round(ly)+'px) translate(-50%,-50%)'});
-zeige(go||bew);if(go)req();else if(fein&&zahl<MAXN)raf=requestAnimationFrame(draw);
+zeige(go||bew);if(go)req();else if(fein&&zahl<MAXN)raf=requestAnimationFrame(draw);else weiter();
 }
 function req(){neu=true;if(!raf)raf=requestAnimationFrame(draw)}
 
